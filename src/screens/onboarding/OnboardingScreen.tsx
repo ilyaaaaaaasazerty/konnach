@@ -13,13 +13,16 @@ import Animated, {
 import { AppText, Button, Input, Screen } from '../../components/ui';
 import { useSettingsStore } from '../../store/settings';
 import { colors, radius, spacing } from '../../theme';
+import { isValidActivationCode } from '../../utils/activationCode';
 import { haptic } from '../../utils/format';
 
 export default function OnboardingScreen() {
   const update = useSettingsStore((s) => s.update);
   const [businessName, setBusinessName] = useState('');
   const [phone, setPhone] = useState('');
+  const [activationCode, setActivationCode] = useState('');
   const [error, setError] = useState('');
+  const [codeError, setCodeError] = useState('');
 
   const pulse = useSharedValue(1);
   useEffect(() => {
@@ -34,6 +37,11 @@ export default function OnboardingScreen() {
     const name = businessName.trim();
     if (!name) {
       setError('اكتب اسم نشاطك التجاري للمتابعة');
+      haptic('error');
+      return;
+    }
+    if (!isValidActivationCode(activationCode)) {
+      setCodeError('رمز التفعيل غير صحيح');
       haptic('error');
       return;
     }
@@ -78,6 +86,19 @@ export default function OnboardingScreen() {
             value={phone}
             onChangeText={setPhone}
             keyboardType="phone-pad"
+            returnKeyType="next"
+          />
+          <Input
+            label="رمز التفعيل"
+            placeholder="XXXX-XXXX-XXXX"
+            value={activationCode}
+            onChangeText={(v) => {
+              setActivationCode(v);
+              if (codeError) setCodeError('');
+            }}
+            error={codeError || undefined}
+            autoCapitalize="characters"
+            autoCorrect={false}
             returnKeyType="done"
             onSubmitEditing={start}
           />
