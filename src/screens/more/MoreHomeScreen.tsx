@@ -1,4 +1,5 @@
 import React from 'react';
+import Constants from 'expo-constants';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -9,7 +10,7 @@ import { colors, radius, spacing } from '../../theme';
 import { formatDate, haptic } from '../../utils/format';
 
 const APP_NAME = 'دفتري';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = Constants.expoConfig?.version ?? '1.1.0';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
