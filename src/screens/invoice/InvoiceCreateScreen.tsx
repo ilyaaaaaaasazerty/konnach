@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, BackHandler, FlatList, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -26,7 +26,7 @@ import {
 } from '../../components/ui';
 import { useCreditStore } from '../../store/credit';
 import { Category, findProductByBarcode, Product, useInventoryStore } from '../../store/inventory';
-import { InvoiceLine, invoiceTotals, lineTotal, useInvoiceStore } from '../../store/invoices';
+import { HeldInvoiceDraft, InvoiceLine, invoiceTotals, lineTotal, useInvoiceStore } from '../../store/invoices';
 import { colors, radius, spacing } from '../../theme';
 import { formatMoney, haptic, parseAmount, uid } from '../../utils/format';
 import { formatQty, SummaryRow } from './shared';
@@ -315,12 +315,16 @@ function AddAction({ icon, label, onPress }: { icon: IoniconName; label: string;
 
 export default function InvoiceCreateScreen() {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const draft = route.params?.draft as HeldInvoiceDraft | undefined;
   const products = useInventoryStore((s) => s.products);
   const categories = useInventoryStore((s) => s.categories) ?? NO_CATEGORIES;
   const contacts = useCreditStore((s) => s.contacts);
   const createInvoice = useInvoiceStore((s) => s.createInvoice);
+  const holdInvoice = useInvoiceStore((s) => s.holdInvoice);
+  const removeHeldInvoice = useInvoiceStore((s) => s.removeHeldInvoice);
 
-  const [lines, setLinesState] = useState<InvoiceLine[]>([]);
+  const [lines, setLinesState] = useState<InvoiceLine[]>(() => draft?.lines ?? []);
   // The scanner can fire faster than React re-renders: keep the latest cart in a ref.
   const linesRef = useRef<InvoiceLine[]>(lines);
   const setLines = (next: InvoiceLine[]) => {
@@ -328,13 +332,13 @@ export default function InvoiceCreateScreen() {
     setLinesState(next);
   };
 
-  const [discountText, setDiscountText] = useState('');
+  const [discountText, setDiscountText] = useState(() => draft?.discountText ?? '');
   /** null = the customer pays the whole total. */
-  const [paidText, setPaidText] = useState<string | null>(null);
-  const [customerName, setCustomerName] = useState('');
-  const [contactId, setContactId] = useState<string | undefined>();
-  const [note, setNote] = useState('');
-  const [date, setDate] = useState(() => Date.now());
+  const [paidText, setPaidText] = useState<string | null>(() => draft?.paidText ?? null);
+  const [customerName, setCustomerName] = useState(() => draft?.customerName ?? '');
+  const [contactId, setContactId] = useState<string | undefined>(() => draft?.contactId);
+  const [note, setNote] = useState(() => draft?.note ?? '');
+  const [date, setDate] = useState(() => draft?.date ?? Date.now());
 
   const [scanning, setScanning] = useState(false);
   const [lastScan, setLastScan] = useState<string | null>(null);
@@ -508,7 +512,26 @@ export default function InvoiceCreateScreen() {
       return;
     }
     haptic('success');
+    if (draft) removeHeldInvoice(draft.id);
     navigation.replace('InvoiceDetail', { invoiceId: invoice.id });
+  };
+
+  const hold = () => {
+    const held: HeldInvoiceDraft = {
+      id: draft?.id ?? uid(),
+      createdAt: draft?.createdAt ?? Date.now(),
+      date,
+      customerName: customerName.trim() || undefined,
+      contactId,
+      lines: linesRef.current,
+      discountText,
+      paidText,
+      note,
+    };
+    holdInvoice(held);
+    haptic('success');
+    toast('تم تعليق الفاتورة ويمكنك استكمالها لاحقاً');
+    navigation.goBack();
   };
 
   const back = () => {
@@ -516,7 +539,7 @@ export default function InvoiceCreateScreen() {
       navigation.goBack();
       return;
     }
-    confirm('إلغاء الفاتورة؟', 'لم تُحفظ هذه الفاتورة بعد. إذا خرجت ستفقد ما أدخلته.', () => navigation.goBack(), 'خروج');
+    confirm('إلغاء الفاتورة؟', 'يمكنك تعليقها للعودة إليها لاحقاً، أو الخروج وحذف ما أدخلته.', () => navigation.goBack(), 'خروج');
   };
 
   // Same confirmation for the Android hardware back button.
@@ -559,7 +582,7 @@ export default function InvoiceCreateScreen() {
 
   return (
     <Screen padded={false}>
-      <Header title="فاتورة جديدة" onBack={back} />
+      <Header title={draft ? 'استكمال الفاتورة' : 'فاتورة جديدة'} onBack={back} />
       <ScrollView
         style={styles.flex}
         contentContainerStyle={styles.content}
@@ -741,6 +764,7 @@ export default function InvoiceCreateScreen() {
           </AppText>
           <MoneyText amount={totals.total} animated size={22} weight="bold" />
         </View>
+        <Button title="تعليق الفاتورة" icon="time-outline" variant="soft" onPress={hold} />
         <Button title="حفظ الفاتورة" icon="checkmark" onPress={save} loading={saving} disabled={lines.length === 0} />
       </View>
 

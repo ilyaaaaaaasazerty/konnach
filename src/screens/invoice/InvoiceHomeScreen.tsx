@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { AppText, Button, Card, Fab, MoneyText, Screen, SearchBar } from '../../components/ui';
-import { Invoice, invoiceStats, invoiceTotals, useInvoiceStore } from '../../store/invoices';
+import { HeldInvoiceDraft, Invoice, invoiceStats, invoiceTotals, useInvoiceStore } from '../../store/invoices';
 import { useSettingsStore } from '../../store/settings';
 import { colors, radius, spacing } from '../../theme';
 import { endOfDay, formatDate, formatMoney, formatTime, haptic, normalizeDigits, startOfDay } from '../../utils/format';
@@ -60,10 +60,31 @@ function InvoiceRow({ invoice, index, onPress }: { invoice: Invoice; index: numb
   );
 }
 
+function HeldDraftCard({ drafts, onResume }: { drafts: HeldInvoiceDraft[]; onResume: (draft: HeldInvoiceDraft) => void }) {
+  if (!drafts.length) return null;
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <AppText weight="bold">فواتير معلّقة</AppText>
+      {drafts.map((draft) => (
+        <Card key={draft.id} style={{ gap: spacing.sm }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <View style={styles.rowText}>
+              <AppText weight="semibold">{draft.customerName || 'فاتورة بدون اسم زبون'}</AppText>
+              <AppText variant="caption" color={colors.textMuted}>{draft.lines.length} منتج · {formatDate(draft.createdAt)}</AppText>
+            </View>
+            <Button title="استكمال" icon="return-up-forward" small onPress={() => onResume(draft)} />
+          </View>
+        </Card>
+      ))}
+    </View>
+  );
+}
+
 export default function InvoiceHomeScreen() {
   const navigation = useNavigation<any>();
   const businessName = useSettingsStore((s) => s.businessName);
   const invoices = useInvoiceStore((s) => s.invoices);
+  const heldInvoices = useInvoiceStore((s) => s.heldInvoices);
   const [query, setQuery] = useState('');
 
   const stats = useMemo(() => {
@@ -94,6 +115,7 @@ export default function InvoiceHomeScreen() {
     haptic('light');
     navigation.navigate('InvoiceCreate');
   };
+  const resume = (draft: HeldInvoiceDraft) => navigation.navigate('InvoiceCreate', { draft });
 
   const topBar = (
     <View style={styles.topBar}>
@@ -115,6 +137,7 @@ export default function InvoiceHomeScreen() {
     return (
       <Screen padded={false}>
         {topBar}
+        <HeldDraftCard drafts={heldInvoices} onResume={resume} />
         <View style={styles.empty}>
           <EmptyArt />
           <AppText variant="h2" weight="bold" center>
@@ -140,6 +163,7 @@ export default function InvoiceHomeScreen() {
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.header}>
+            <HeldDraftCard drafts={heldInvoices} onResume={resume} />
             <View style={styles.statsRow}>
               <Card style={styles.statCard}>
                 <AppText variant="caption" color={colors.textMuted}>

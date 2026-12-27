@@ -303,11 +303,24 @@ export const useInventoryStore = create<InventoryState>()(
   ),
 );
 
-/** Trims, exact match. */
+/** Canonicalize camera output so Code 39 wrappers, bidi marks and digit scripts do not break lookup. */
+function normalizeBarcode(code: string): string {
+  return code
+    .trim()
+    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+    .replace(/^\*+|\*+$/g, '')
+    .replace(/[٠-٩۰-۹]/g, (digit) => String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(digit) % 10))
+    .toUpperCase();
+}
+
 export function findProductByBarcode(products: Product[], code: string): Product | undefined {
-  const c = code.trim();
+  const c = normalizeBarcode(code);
   if (!c) return undefined;
-  return products.find((p) => p.barcode?.trim() === c);
+  return products.find((p) => {
+    const stored = normalizeBarcode(p.barcode ?? '');
+    if (stored === c) return true;
+    return (stored.length === 12 && `0${stored}` === c) || (c.length === 12 && `0${c}` === stored);
+  });
 }
 
 /** Product counts as low when at or under its threshold (0 = only when out of stock). */

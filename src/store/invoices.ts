@@ -39,6 +39,18 @@ export type Invoice = {
 
 export type InvoiceInput = Omit<Invoice, 'id' | 'number' | 'createdAt' | 'cashEntryId' | 'creditTxId'>;
 
+export type HeldInvoiceDraft = {
+  id: string;
+  createdAt: number;
+  date: number;
+  customerName?: string;
+  contactId?: string;
+  lines: InvoiceLine[];
+  discountText: string;
+  paidText: string | null;
+  note: string;
+};
+
 export type InvoiceTotals = {
   subtotal: number;
   total: number;
@@ -92,7 +104,10 @@ function stockLines(lines: InvoiceLine[]): InvoiceStockLine[] {
 
 type InvoiceState = {
   invoices: Invoice[];
+  heldInvoices: HeldInvoiceDraft[];
   nextNumber: number;
+  holdInvoice(draft: HeldInvoiceDraft): void;
+  removeHeldInvoice(id: string): void;
   /** Returns null (and changes nothing) when stock is missing. */
   createInvoice(input: InvoiceInput): Invoice | null;
   /** Cancels the invoice: restores stock, removes its cash entry and its credit transaction. */
@@ -104,7 +119,14 @@ export const useInvoiceStore = create<InvoiceState>()(
   persist(
     (set, get) => ({
       invoices: [],
+      heldInvoices: [],
       nextNumber: 1,
+      holdInvoice(draft) {
+        set((s) => ({ heldInvoices: [draft, ...s.heldInvoices.filter((item) => item.id !== draft.id)] }));
+      },
+      removeHeldInvoice(id) {
+        set((s) => ({ heldInvoices: s.heldInvoices.filter((item) => item.id !== id) }));
+      },
 
       createInvoice(input) {
         const lines = input.lines.filter((l) => l.quantity > 0);

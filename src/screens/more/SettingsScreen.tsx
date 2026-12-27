@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import * as Updates from 'expo-updates';
 import { StyleSheet, Switch, View } from 'react-native';
 import { AppText, Button, Card, Header, Input, Screen, confirm, toast } from '../../components/ui';
 import { useSettingsStore } from '../../store/settings';
@@ -17,6 +18,36 @@ export default function SettingsScreen() {
   });
   const [currency, setCurrency] = useState(() => useSettingsStore.getState().currency);
   const [nameError, setNameError] = useState('');
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateReady, setUpdateReady] = useState(false);
+
+  const checkUpdate = async () => {
+    if (!Updates.isEnabled) {
+      toast('فحص التحديثات غير متاح في هذه النسخة');
+      return;
+    }
+    setCheckingUpdate(true);
+    try {
+      const result = await Updates.checkForUpdateAsync();
+      if (!result.isAvailable) {
+        setUpdateReady(false);
+        toast('التطبيق محدّث');
+        return;
+      }
+      await Updates.fetchUpdateAsync();
+      setUpdateReady(true);
+      toast('تم تنزيل تحديث. اضغط تطبيق التحديث الآن');
+    } catch {
+      toast('تعذّر فحص التحديث. تحقق من الاتصال بالإنترنت');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
+  const applyUpdate = async () => {
+    try { await Updates.reloadAsync(); }
+    catch { toast('تعذّر تشغيل التحديث'); }
+  };
 
   const save = () => {
     const clean = cleanProfile(profile);
@@ -65,6 +96,17 @@ export default function SettingsScreen() {
           maxLength={8}
         />
         <Button title="حفظ" icon="checkmark" onPress={save} />
+        <Card style={{ gap: spacing.md }}>
+          <AppText variant="title" weight="bold">تحديث التطبيق</AppText>
+          <AppText variant="caption" color={colors.textMuted}>
+            افحص وجود تحديث منشور، ثم طبّقه لإعادة تشغيل التطبيق بالإصدار الجديد.
+          </AppText>
+          {updateReady ? (
+            <Button title="تطبيق التحديث الآن" icon="refresh" onPress={applyUpdate} />
+          ) : (
+            <Button title="التحقق من التحديثات" icon="cloud-download-outline" loading={checkingUpdate} disabled={checkingUpdate} onPress={checkUpdate} />
+          )}
+        </Card>
 
         <Card style={styles.toggle}>
           <View style={styles.toggleText}>

@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { useAudioPlayer } from 'expo-audio';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, StatusBar, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
@@ -25,22 +26,24 @@ export function BarcodeScannerModal({ visible, onClose, onScanned, continuous = 
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
+  const [armed, setArmed] = useState(false);
+  const armedRef = useRef(false);
+  const player = useAudioPlayer(require('../../assets/scan-beep.wav'));
   const [feedback, setFeedback] = useState<{ code: string; accepted: boolean; key: number } | null>(null);
   const candidate = useRef<{ code: string; count: number; at: number } | null>(null);
-  const lastAccepted = useRef<{ code: string; at: number } | null>(null);
   const done = useRef(false);
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (visible) {
       candidate.current = null;
-      lastAccepted.current = null;
       done.current = false;
+      armedRef.current = false;
       if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
       feedbackTimer.current = setTimeout(() => setFeedback(null), 0);
     } else {
-      setTorch(false);
       candidate.current = null;
+      armedRef.current = false;
       if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
     }
   }, [visible]);
@@ -49,37 +52,44 @@ export function BarcodeScannerModal({ visible, onClose, onScanned, continuous = 
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
   }, []);
 
+  const close = useCallback(() => {
+    armedRef.current = false;
+    setArmed(false);
+    setTorch(false);
+    onClose();
+  }, [onClose]);
+
   const handle = useCallback(
     (res: BarcodeScanningResult) => {
       const code = (res.data ?? '').trim();
-      if (!code || done.current) return;
+      if (!code || done.current || !armedRef.current) return;
       const now = Date.now();
       const current = candidate.current;
       candidate.current = current && current.code === code && now - current.at <= 900
         ? { code, count: current.count + 1, at: now }
         : { code, count: 1, at: now };
       if (candidate.current.count < 2) return;
-      if (continuous) {
-        if (lastAccepted.current && lastAccepted.current.code === code && now - lastAccepted.current.at < 1400) return;
-        lastAccepted.current = { code, at: now };
-      } else {
-        done.current = true;
-      }
+      armedRef.current = false;
+      setArmed(false);
+      done.current = !continuous;
       const accepted = onScanned(code) !== false;
-      if (accepted) haptic('success');
+      if (accepted) {
+        haptic('success');
+        try { player.seekTo(0); player.play(); } catch { /* sound is optional */ }
+      }
       candidate.current = null;
       if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
       setFeedback({ code, accepted, key: now });
       feedbackTimer.current = setTimeout(() => setFeedback(null), 1500);
-      if (!continuous) onClose();
+      if (!continuous) close();
     },
-    [continuous, onClose, onScanned],
+    [continuous, close, onScanned, player],
   );
 
   const granted = permission?.granted;
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={visible} animationType="slide" onRequestClose={close} statusBarTranslucent>
       <View style={styles.root}>
         <StatusBar barStyle="light-content" />
         {visible && granted ? (
@@ -88,7 +98,7 @@ export function BarcodeScannerModal({ visible, onClose, onScanned, continuous = 
             facing="back"
             enableTorch={torch}
             barcodeScannerSettings={{ barcodeTypes: [...TYPES] }}
-            onBarcodeScanned={handle}
+            onBarcodeScanned={armed ? handle : undefined}
           />
         ) : null}
 
@@ -126,7 +136,7 @@ export function BarcodeScannerModal({ visible, onClose, onScanned, continuous = 
         )}
 
         <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
-          <IconButton icon="close" onPress={onClose} color={colors.white} />
+          <IconButton icon="close" onPress={close} color={colors.white} />
           <AppText weight="bold" color={colors.white} style={styles.title} numberOfLines={1}>
             {title ?? 'امسح الباركود'}
           </AppText>
@@ -149,6 +159,11 @@ export function BarcodeScannerModal({ visible, onClose, onScanned, continuous = 
         {footer ? (
           <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>{footer}</View>
         ) : null}
+        {granted ? (
+          <View style={[styles.scanButton, { bottom: footer ? 112 + insets.bottom : 28 + insets.bottom }]}>
+            <Button title={armed ? 'وجّه الكاميرا نحو الباركود' : 'امسح قطعة واحدة'} icon="scan" disabled={armed} onPress={() => { candidate.current = null; armedRef.current = true; setArmed(true); }} />
+          </View>
+        ) : null}
       </View>
     </Modal>
   );
@@ -156,6 +171,7 @@ export function BarcodeScannerModal({ visible, onClose, onScanned, continuous = 
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.black },
+  scanButton: { position: 'absolute', start: spacing.lg, end: spacing.lg },
   top: {
     position: 'absolute',
     top: 0,
