@@ -43,7 +43,7 @@ export function ReceiptView({ data, widthPx, paperWidth }: ReceiptViewProps): Re
       <Text allowFontScaling={false} style={[t(size, family), styles.flex]}>
         {label}
       </Text>
-      <Text allowFontScaling={false} style={t(size, family === 'bold' ? 'bold' : 'semibold', { writingDirection: 'ltr' })}>
+      <Text allowFontScaling={false} style={t(size, family === 'bold' ? 'bold' : 'semibold', { writingDirection: 'ltr', textAlign: 'right' })}>
         {value}
       </Text>
     </View>

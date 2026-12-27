@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, StatusBar, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Button, IconButton } from './ui';
 import { colors, radius, spacing } from '../theme';
@@ -10,7 +11,7 @@ import { haptic } from '../utils/format';
 type Props = {
   visible: boolean;
   onClose: () => void;
-  onScanned: (code: string) => void;
+  onScanned: (code: string) => boolean | void;
   /** false: closes itself after the first code. true: stays open, ignores the same code within 1500 ms. */
   continuous?: boolean;
   title?: string;
@@ -18,37 +19,58 @@ type Props = {
   footer?: React.ReactNode;
 };
 
-const TYPES = ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39', 'qr'] as const;
+const TYPES = ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39'] as const;
 
 export function BarcodeScannerModal({ visible, onClose, onScanned, continuous = false, title, footer }: Props) {
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const [torch, setTorch] = useState(false);
-  const last = useRef<{ code: string; at: number } | null>(null);
+  const [feedback, setFeedback] = useState<{ code: string; accepted: boolean; key: number } | null>(null);
+  const candidate = useRef<{ code: string; count: number; at: number } | null>(null);
+  const lastAccepted = useRef<{ code: string; at: number } | null>(null);
   const done = useRef(false);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (visible) {
-      last.current = null;
+      candidate.current = null;
+      lastAccepted.current = null;
       done.current = false;
+      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+      feedbackTimer.current = setTimeout(() => setFeedback(null), 0);
     } else {
       setTorch(false);
+      candidate.current = null;
+      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
     }
   }, [visible]);
+
+  useEffect(() => () => {
+    if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+  }, []);
 
   const handle = useCallback(
     (res: BarcodeScanningResult) => {
       const code = (res.data ?? '').trim();
       if (!code || done.current) return;
       const now = Date.now();
+      const current = candidate.current;
+      candidate.current = current && current.code === code && now - current.at <= 900
+        ? { code, count: current.count + 1, at: now }
+        : { code, count: 1, at: now };
+      if (candidate.current.count < 2) return;
       if (continuous) {
-        if (last.current && last.current.code === code && now - last.current.at < 1500) return;
-        last.current = { code, at: now };
+        if (lastAccepted.current && lastAccepted.current.code === code && now - lastAccepted.current.at < 1400) return;
+        lastAccepted.current = { code, at: now };
       } else {
         done.current = true;
       }
-      haptic('success');
-      onScanned(code);
+      const accepted = onScanned(code) !== false;
+      if (accepted) haptic('success');
+      candidate.current = null;
+      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+      setFeedback({ code, accepted, key: now });
+      feedbackTimer.current = setTimeout(() => setFeedback(null), 1500);
       if (!continuous) onClose();
     },
     [continuous, onClose, onScanned],
@@ -68,6 +90,20 @@ export function BarcodeScannerModal({ visible, onClose, onScanned, continuous = 
             barcodeScannerSettings={{ barcodeTypes: [...TYPES] }}
             onBarcodeScanned={handle}
           />
+        ) : null}
+
+        {feedback && continuous ? (
+          <Animated.View key={feedback.key} entering={FadeIn.duration(120)} exiting={FadeOut.duration(180)} pointerEvents="none" style={styles.feedbackWrap}>
+            <Animated.View entering={ZoomIn.springify().damping(14)} style={[styles.feedback, feedback.accepted ? styles.feedbackSuccess : styles.feedbackMiss]}>
+              <Ionicons name={feedback.accepted ? 'checkmark-circle' : 'alert-circle'} size={38} color={colors.white} />
+              <View style={styles.feedbackCopy}>
+                <AppText variant="title" weight="bold" color={colors.white}>
+                  {feedback.accepted ? 'تمت الإضافة إلى الفاتورة' : 'لم تتم الإضافة'}
+                </AppText>
+                <AppText variant="caption" color={colors.white} numberOfLines={1}>{feedback.code}</AppText>
+              </View>
+            </Animated.View>
+          </Animated.View>
         ) : null}
 
         {!granted && (
@@ -135,12 +171,18 @@ const styles = StyleSheet.create({
   title: { flex: 1, textAlign: 'center' },
   frameWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   frame: {
-    width: 260,
-    height: 170,
+    width: 292,
+    height: 196,
     borderRadius: radius.lg,
     borderWidth: 3,
-    borderColor: colors.primary,
+    borderColor: '#FFFFFF',
+    backgroundColor: 'rgba(225,29,46,0.08)',
   },
+  feedbackWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  feedback: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginHorizontal: spacing.xl, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.26)', elevation: 12 },
+  feedbackSuccess: { backgroundColor: '#16834A' },
+  feedbackMiss: { backgroundColor: '#A23A26' },
+  feedbackCopy: { flex: 1, gap: 2 },
   hint: { backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: spacing.md, paddingVertical: 4, borderRadius: radius.pill },
   permission: {
     ...StyleSheet.absoluteFill,

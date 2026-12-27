@@ -419,10 +419,11 @@ export default function InvoiceCreateScreen() {
   const onScanned = (code: string) => {
     const product = findProductByBarcode(useInventoryStore.getState().products, code);
     if (product) {
-      if (addProduct(product)) setLastScan(product.name);
-      return;
+      const added = addProduct(product);
+      if (added) setLastScan(product.name);
+      return added;
     }
-    if (unknownPrompt.current) return;
+    if (unknownPrompt.current) return false;
     unknownPrompt.current = true;
     haptic('error');
     toast('منتج غير معروف');
@@ -442,6 +443,7 @@ export default function InvoiceCreateScreen() {
       ],
       { cancelable: true, onDismiss: () => (unknownPrompt.current = false) },
     );
+    return false;
   };
 
   const pick = (product: Product) => {
@@ -535,7 +537,7 @@ export default function InvoiceCreateScreen() {
   const scanFooter = (
     <View style={styles.scanFooter}>
       <View style={styles.flex}>
-        <AppText variant="caption" color={colors.textMuted} numberOfLines={1}>
+        <AppText variant="caption" color={lastScan ? colors.success : colors.textMuted} weight={lastScan ? 'semibold' : 'regular'} numberOfLines={1}>
           {lastScan ? `آخر منتج: ${lastScan}` : 'وجّه الكاميرا نحو الباركود'}
         </AppText>
         <AppText variant="h2" weight="bold">

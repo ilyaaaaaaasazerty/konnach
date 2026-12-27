@@ -22,7 +22,7 @@ export const R = {
 };
 
 export const ltr = (s: string) => `\u2066${s}\u2069`;
-export const money = (n: number) => `${ltr(formatNumber(n))} ${useSettingsStore.getState().currency || 'دج'}`;
+export const money = (n: number) => `${ltr(useSettingsStore.getState().currency || 'دج')} ${ltr(formatNumber(n))}`;
 
 /** "2 كغ × 150" — LRM keeps the numbers in reading order inside RTL text. */
 export function qtyLine(l: ReceiptLine): string {
