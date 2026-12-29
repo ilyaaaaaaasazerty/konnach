@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, StatusBar, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, Button, IconButton } from './ui';
+import { AppText, Button, IconButton, safeBottomInset } from './ui';
 import { colors, radius, spacing } from '../theme';
 import { haptic } from '../utils/format';
 
@@ -157,10 +157,10 @@ export function BarcodeScannerModal({ visible, onClose, onScanned, continuous = 
         )}
 
         {footer ? (
-          <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>{footer}</View>
+          <View style={[styles.footer, { paddingBottom: safeBottomInset(insets.bottom) + spacing.md }]}>{footer}</View>
         ) : null}
         {granted ? (
-          <View style={[styles.scanButton, { bottom: footer ? 112 + insets.bottom : 28 + insets.bottom }]}>
+          <View style={[styles.scanButton, { bottom: footer ? 112 + safeBottomInset(insets.bottom) : 28 + safeBottomInset(insets.bottom) }]}>
             <Button title={armed ? 'وجّه الكاميرا نحو الباركود' : 'امسح قطعة واحدة'} icon="scan" disabled={armed} onPress={() => { candidate.current = null; armedRef.current = true; setArmed(true); }} />
           </View>
         ) : null}

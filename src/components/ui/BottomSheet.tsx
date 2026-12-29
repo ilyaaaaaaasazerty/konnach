@@ -3,6 +3,7 @@ import { Dimensions, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSh
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing } from '../../theme';
+import { safeBottomInset } from './Screen';
 import { AppText } from './AppText';
 import { IconButton } from './IconButton';
 
@@ -45,7 +46,7 @@ export function BottomSheet({ visible, onClose, title, children }: BottomSheetPr
         <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="إغلاق" />
         </Animated.View>
-        <Animated.View style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }, sheetStyle]}>
+        <Animated.View style={[styles.sheet, { paddingBottom: safeBottomInset(insets.bottom) + spacing.lg }, sheetStyle]}>
           <View style={styles.handle} />
           {title ? (
             <View style={styles.header}>

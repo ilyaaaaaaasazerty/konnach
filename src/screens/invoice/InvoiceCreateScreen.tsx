@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, BackHandler, FlatList, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, BackHandler, FlatList, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BarcodeScannerModal } from '../../components/BarcodeScanner';
@@ -22,6 +22,7 @@ import {
   PressableScale,
   Screen,
   SearchBar,
+  safeBottomInset,
   toast,
 } from '../../components/ui';
 import { useCreditStore } from '../../store/credit';
@@ -278,7 +279,7 @@ function ProductPicker({
             );
           }}
         />
-        <View style={[styles.bottomBar, { paddingBottom: insets.bottom + spacing.md }]}>
+        <View style={[styles.bottomBar, { paddingBottom: safeBottomInset(insets.bottom) + spacing.md }]}>
           <View style={styles.flex}>
             <AppText variant="caption" color={colors.textMuted}>
               {formatQty(count)} قطعة في الفاتورة
@@ -316,6 +317,8 @@ function AddAction({ icon, label, onPress }: { icon: IoniconName; label: string;
 export default function InvoiceCreateScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const compactLayout = windowWidth < 390 || fontScale > 1.15;
   const draft = route.params?.draft as HeldInvoiceDraft | undefined;
   const products = useInventoryStore((s) => s.products);
   const categories = useInventoryStore((s) => s.categories) ?? NO_CATEGORIES;
@@ -585,7 +588,7 @@ export default function InvoiceCreateScreen() {
       <Header title={draft ? 'استكمال الفاتورة' : 'فاتورة جديدة'} onBack={back} />
       <ScrollView
         style={styles.flex}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, styles.contentGrow]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -757,15 +760,15 @@ export default function InvoiceCreateScreen() {
         </Card>
       </ScrollView>
 
-      <View style={[styles.bottomBar, { paddingBottom: spacing.md }]}>
+      <View style={[styles.bottomBar, compactLayout && styles.bottomBarCompact, { paddingBottom: spacing.md }]}>
         <View style={styles.flex}>
           <AppText variant="caption" color={colors.textMuted}>
             المجموع · {formatQty(count)} قطعة
           </AppText>
           <MoneyText amount={totals.total} animated size={22} weight="bold" />
         </View>
-        <Button title="تعليق الفاتورة" icon="time-outline" variant="soft" onPress={hold} />
-        <Button title="حفظ الفاتورة" icon="checkmark" onPress={save} loading={saving} disabled={lines.length === 0} />
+        <Button title="تعليق الفاتورة" icon="time-outline" variant="soft" small={compactLayout} onPress={hold} />
+        <Button title="حفظ الفاتورة" icon="checkmark" small={compactLayout} onPress={save} loading={saving} disabled={lines.length === 0} />
       </View>
 
       <BarcodeScannerModal
@@ -839,6 +842,7 @@ export default function InvoiceCreateScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, gap: spacing.md },
+  contentGrow: { flexGrow: 1 },
   addRow: { flexDirection: 'row', gap: spacing.md },
   addAction: {
     flex: 1,
@@ -903,6 +907,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     backgroundColor: colors.bg,
   },
+  bottomBarCompact: { flexDirection: 'column', alignItems: 'stretch' },
   sheetHint: { marginBottom: spacing.md, marginStart: spacing.xs },
   sheetDelete: { marginTop: spacing.sm },
   customers: { marginTop: spacing.md, gap: spacing.xs },

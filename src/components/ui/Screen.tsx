@@ -1,5 +1,5 @@
 import React, { ReactNode, useContext } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing } from '../../theme';
@@ -15,7 +15,12 @@ export type ScreenProps = {
 export function useBottomInset(): number {
   const insets = useSafeAreaInsets();
   const tabBarHeight = useContext(BottomTabBarHeightContext);
-  return tabBarHeight != null ? 0 : insets.bottom;
+  return tabBarHeight != null ? 0 : safeBottomInset(insets.bottom);
+}
+
+/** Keep tappable content clear of Android's gesture or three-button system navigation area. */
+export function safeBottomInset(inset: number): number {
+  return Platform.OS === 'android' ? Math.max(inset, 24) : inset;
 }
 
 export function Screen({ children, scroll = false, padded = true, style }: ScreenProps) {

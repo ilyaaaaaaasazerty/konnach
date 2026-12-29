@@ -1,6 +1,6 @@
 export { AppText } from './AppText';
 export type { AppTextProps } from './AppText';
-export { Screen, useBottomInset } from './Screen';
+export { Screen, useBottomInset, safeBottomInset } from './Screen';
 export type { ScreenProps } from './Screen';
 export { Header } from './Header';
 export type { HeaderProps } from './Header';

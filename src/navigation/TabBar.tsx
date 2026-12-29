@@ -8,6 +8,7 @@ import { AppText } from '../components/ui/AppText';
 import type { IoniconName } from '../components/ui/types';
 import { colors, radius, spacing } from '../theme';
 import { haptic } from '../utils/format';
+import { safeBottomInset } from '../components/ui/Screen';
 
 export const TAB_ICONS: Record<string, { on: IoniconName; off: IoniconName }> = {
   CreditHome: { on: 'book', off: 'book-outline' },
@@ -75,7 +76,7 @@ function TabItem({
 export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.bar, { paddingBottom: insets.bottom }]}>
+    <View style={[styles.bar, { paddingBottom: safeBottomInset(insets.bottom) }]}>
       {state.routes.map((route, index) => {
         const { options } = descriptors[route.key];
         const label = typeof options.tabBarLabel === 'string' ? options.tabBarLabel : options.title ?? route.name;
