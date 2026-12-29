@@ -1,7 +1,7 @@
 import React, { ReactNode, useContext } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing } from '../../theme';
 
 export type ScreenProps = {
@@ -25,27 +25,28 @@ export function safeBottomInset(inset: number): number {
 
 export function Screen({ children, scroll = false, padded = true, style }: ScreenProps) {
   const insets = useSafeAreaInsets();
-  const bottom = useBottomInset();
+  const tabBarHeight = useContext(BottomTabBarHeightContext);
   const pad = padded ? spacing.lg : 0;
+  const edges = tabBarHeight != null ? ['top'] as const : ['top', 'bottom'] as const;
+  const extraBottom = tabBarHeight != null ? 0 : Math.max(0, safeBottomInset(insets.bottom) - insets.bottom);
 
   return (
-    <KeyboardAvoidingView
-      behavior="padding"
-      style={[styles.root, { paddingTop: insets.top, paddingBottom: bottom }]}
-    >
-      {scroll ? (
-        <ScrollView
-          style={styles.flex}
-          contentContainerStyle={[{ paddingHorizontal: pad, paddingBottom: spacing.xxl }, style]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {children}
-        </ScrollView>
-      ) : (
-        <View style={[styles.flex, { paddingHorizontal: pad }, style]}>{children}</View>
-      )}
-    </KeyboardAvoidingView>
+    <SafeAreaView edges={edges} style={[styles.root, { paddingBottom: extraBottom }]}>
+      <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+        {scroll ? (
+          <ScrollView
+            style={styles.flex}
+            contentContainerStyle={[{ paddingHorizontal: pad, paddingBottom: spacing.xxl }, style]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={[styles.flex, { paddingHorizontal: pad }, style]}>{children}</View>
+        )}
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
